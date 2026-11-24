@@ -51,3 +51,6 @@ packages:
     - name: wt
       install: go install github.com/wipsel/wt@latest
       private: true   # private repo — needs GOPRIVATE + SSH access
+    - name: crunchtime
+      install: git clone git@gitlab.advancedclimate.nl:wiebe/crunchtime.git ~/programming/crunchtime && make -C ~/programming/crunchtime install
+      private: true   # internal GitLab — needs SSH access
