@@ -40,6 +40,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("waybar & hyprpaper")
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
     hl.exec_cmd("dunst")
+    hl.exec_cmd("crunchtime")
 {{- if eq .chezmoi.hostname "obelix" }}
     -- Laptop-only: NetworkManager tray applet + geo-based night light
     hl.exec_cmd("nm-applet")
@@ -162,6 +163,8 @@ hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brillo -A 5"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brillo -U 5"))
 
 hl.bind(mod .. " + P", hl.dsp.exec_cmd([[grim -g "$(slurp)" - | swappy -f -]]))
+-- SUPER, not mod: ALT + C is the fzf cd widget in fish
+hl.bind("SUPER + C", hl.dsp.exec_cmd("crunchtime toggle"))
 
 hl.bind(mod .. " + return",  hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + D",       hl.dsp.exec_cmd(menu))
