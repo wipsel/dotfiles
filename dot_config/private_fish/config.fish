@@ -40,6 +40,8 @@ starship init fish | source
 pyenv init - fish | source
 
 set --universal nvm_default_version v24
+# A new v24.x starts with empty globals; the Claude Code typescript-lsp plugin needs these on PATH.
+set --universal nvm_default_packages typescript typescript-language-server
 
 # pyright: force the global (node) language server ahead of the pyenv shim.
 # The shim can't resolve climatics' .python-version=3.14 and hard-fails there;
