@@ -18,7 +18,8 @@ Auto-memory is per project, so preferences that must hold everywhere go here.
 - **Read what the user links.** Read the docs they point at; mention related ones instead of
   sweeping Drive or the tracker for them.
 - **Interview one question at a time.** When grilling or interviewing the user, ask one
-  question per turn with a recommended answer, and keep running notes in `~/Documents/`.
+  question per turn with a recommended answer, and keep running notes in the work's documents
+  folder (see Documents below).
 - **At most 3 subagents.** Never have more than 3 subagents (Agent tool, workflow agents)
   in flight at once; prefer doing work inline over delegating.
 
@@ -28,6 +29,10 @@ Auto-memory is per project, so preferences that must hold everywhere go here.
   docs): use a comma, colon, parentheses or a full stop.
 - **No Claude attribution:** no `Co-Authored-By: Claude` trailer, no "Generated with Claude
   Code" footer. Leave existing ones alone.
+- **Documents:** every spec, plan, note or report written for the user goes in
+  `~/Documents/work/<repository>/<branch>/` (`~/Documents/work/home/` outside a repository),
+  never in the repository, `.dev` or a scratchpad; `<repository>` is the short name when unique,
+  otherwise its path under `~/programming`.
 
 ## Code
 
@@ -58,6 +63,9 @@ Auto-memory is per project, so preferences that must hold everywhere go here.
   invoking the underlying tools directly.
 - **Parallel Bash calls share the cwd:** in a batch use `make -C /abs/dir`, `pnpm -C` and
   absolute paths; never `cd X && make`.
+- **Branches:** create branches and worktrees only with the `/new-feature` command, then `cd`
+  into the worktree in a Bash call of its own so the herdr space follows; never
+  `git checkout -b`, `git switch -c` or `git worktree add` by hand.
 - **Google Docs/Drive writes go through the `google-docs` skill only**, never the
   `mcp__gws__*` write tools (`import_to_google_doc` creates a duplicate instead of updating).
   If the skill is blocked, say so and wait. Reading via the MCP is fine.
