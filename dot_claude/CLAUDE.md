@@ -2,7 +2,7 @@
 
 Global defaults for how Claude works across all of the user's repos. Repo-specific rules
 live in each project's own CLAUDE.md and take precedence.
-Fuller rationale and more preferences live in memory (see MEMORY.md).
+Auto-memory is per project, so preferences that must hold everywhere go here.
 
 ## How to work
 
@@ -15,8 +15,19 @@ Fuller rationale and more preferences live in memory (see MEMORY.md).
   flag code smells. Be a thinking partner, not an autocomplete — disagreeing is welcome.
 - **Stay in scope.** One branch = one concern. Small boy-scout cleanups in code you're
   already touching are fine; don't let them creep into unrelated files or broader refactors.
+- **Read what the user links.** Read the docs they point at; mention related ones instead of
+  sweeping Drive or the tracker for them.
+- **Interview one question at a time.** When grilling or interviewing the user, ask one
+  question per turn with a recommended answer, and keep running notes in `~/Documents/`.
 - **At most 3 subagents.** Never have more than 3 subagents (Agent tool, workflow agents)
   in flight at once; prefer doing work inline over delegating.
+
+## Writing
+
+- **No em dashes** in anything written for the user (replies, commits, MR text, comments,
+  docs): use a comma, colon, parentheses or a full stop.
+- **No Claude attribution:** no `Co-Authored-By: Claude` trailer, no "Generated with Claude
+  Code" footer. Leave existing ones alone.
 
 ## Code
 
@@ -32,14 +43,21 @@ Fuller rationale and more preferences live in memory (see MEMORY.md).
 - **Name for meaning.** Full words, no shorthands.
 - **Prefer latest stable** dependency and tool versions; don't silently downgrade or pin old.
 - **Python:** don't default to `_`-prefixing; reserve it for specific class internals.
+- **Verify frontend changes visually** with the Playwright MCP (screenshot, read it back)
+  before calling them done.
 
 ## Environment / tooling
 
 - **Forge: `glab`, not `gh`**, authed as `wisse` on
   `gitlab.advancedclimate.nl`. Trackers: `-R climatics/tracker`, `-R smartbase/tracker`.
   Run `glab api` from inside the relevant repo — it picks the host from the remote.
-- **pyright** is a global binary via `~/.claude/bin` (ordered ahead of the pyenv shims).
-  Do NOT reinstall it into a pyenv env or otherwise reintroduce the shim — that breaks it in
-  repos whose `.python-version` pyenv can't resolve (e.g. climatics' 3.14).
+- **pyright** is a global binary at `~/.local/bin` (uv tool). Do NOT install it into a pyenv
+  Python: the shim sits ahead of `~/.local/bin` on PATH and breaks in repos whose
+  `.python-version` pyenv can't resolve (e.g. climatics' 3.14).
 - Use each repo's own task runner (make targets, etc.) for build/test/lint rather than
   invoking the underlying tools directly.
+- **Parallel Bash calls share the cwd:** in a batch use `make -C /abs/dir`, `pnpm -C` and
+  absolute paths; never `cd X && make`.
+- **Google Docs/Drive writes go through the `google-docs` skill only**, never the
+  `mcp__gws__*` write tools (`import_to_google_doc` creates a duplicate instead of updating).
+  If the skill is blocked, say so and wait. Reading via the MCP is fine.
