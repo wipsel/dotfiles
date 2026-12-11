@@ -7,6 +7,13 @@
 # Only `output` is mandatory; anything omitted falls back to Hyprland's default.
 # `workspaces` binds those workspaces to the screen while it is connected; the first
 # one is what the screen opens on.
+#
+# `xwaylandScale` is the interface scale X11 apps (Steam) draw at, per host. X11 has
+# one scale for all screens, so use the scale of the screens used most. Leave out a
+# host whose screens all run at scale 1.
+
+xwaylandScale:
+  obelix: 1.333
 
 monitors:
   obelix:

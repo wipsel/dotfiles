@@ -60,6 +60,10 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("GTK_THEME", "Nord")
 hl.env("QT_QPA_PLATFORM", "wayland")
+{{- with index .xwaylandScale .chezmoi.hostname }}
+-- X11 apps draw unscaled (xwayland.force_zero_scaling), so Steam scales its own interface.
+hl.env("STEAM_FORCE_DESKTOPUI_SCALING", "{{ . }}")
+{{- end }}
 
 
 -----------------------
@@ -115,6 +119,11 @@ hl.config({
 
     cursor = {
         no_hardware_cursors = 1,
+    },
+
+    -- Upscaling X11 apps on a scaled screen blurs them; draw them at native resolution.
+    xwayland = {
+        force_zero_scaling = true,
     },
 })
 
