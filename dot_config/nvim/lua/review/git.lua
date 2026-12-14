@@ -44,29 +44,54 @@ worktree_tree() {
   return $status
 }]]):gsub("@MAX_UNTRACKED@", tostring(MAX_UNTRACKED_BYTES))
 
-local READ_SCRIPT = ([[
-G="@GIT@"
-scope="$1"; base="$2"; commit="$3"
+-- Moves to the checkout's top and sets top, gitdir, branch, head and origin.
+local LOCATE = [[
 top=$($G rev-parse --show-toplevel 2>/dev/null) || { printf '@@REVIEW error\nNot a git repository\n'; exit 0; }
 cd "$top" || exit 1
 gitdir=$($G rev-parse --absolute-git-dir)
 branch=$($G symbolic-ref --short -q HEAD || true)
 head=$($G rev-parse -q --verify HEAD || true)
-origin=$($G remote get-url origin 2>/dev/null || true)
-if [ -n "$base" ] && ! $G rev-parse -q --verify "$base^{commit}" >/dev/null; then base=""; fi
-if [ -z "$base" ]; then
-  for ref in $($G symbolic-ref -q --short refs/remotes/origin/HEAD) origin/develop develop origin/main main origin/master master; do
-    if $G rev-parse -q --verify "$ref^{commit}" >/dev/null; then base=$ref; break; fi
-  done
+origin=$($G remote get-url origin 2>/dev/null || true)]]
+
+local LOCATE_SCRIPT = ([[
+G="@GIT@"
+@LOCATE@
+printf '@@REVIEW meta\n%s\n%s\n%s\n%s\n%s\n' "$top" "$gitdir" "$branch" "$head" "$origin"
+]])
+    :gsub("@LOCATE@", function()
+        return LOCATE
+    end)
+    :gsub("@GIT@", GIT)
+
+local READ_SCRIPT = ([[
+G="@GIT@"
+scope="$1"; base="$2"; commit="$3"; base_commit="$4"
+@LOCATE@
+base_commit_state=""
+if [ -n "$base_commit" ]; then
+  if ! $G rev-parse -q --verify "$base_commit^{commit}" >/dev/null; then base_commit_state=missing
+  elif [ -n "$head" ] && $G merge-base --is-ancestor "$base_commit" HEAD; then base_commit_state=used
+  else base_commit_state=unrelated; fi
 fi
+unresolved=""
 mergebase=""
-[ -n "$base" ] && [ -n "$head" ] && mergebase=$($G merge-base "$base" HEAD 2>/dev/null || true)
+if [ "$base_commit_state" = used ]; then
+  mergebase=$($G rev-parse "$base_commit^{commit}")
+else
+  if [ -n "$base" ] && ! $G rev-parse -q --verify "$base^{commit}" >/dev/null; then unresolved=$base; base=""; fi
+  if [ -z "$base" ]; then
+    for ref in $($G symbolic-ref -q --short refs/remotes/origin/HEAD) origin/develop develop origin/main main origin/master master; do
+      if $G rev-parse -q --verify "$ref^{commit}" >/dev/null; then base=$ref; break; fi
+    done
+  fi
+  [ -n "$base" ] && [ -n "$head" ] && mergebase=$($G merge-base "$base" HEAD 2>/dev/null || true)
+fi
 refname=$branch; [ -z "$refname" ] && refname=detached
 snapshot=$($G rev-parse -q --verify "refs/review/sent/$refname" 2>/dev/null || true)
 @WORKTREE_TREE@
 tree=""
 [ "$scope" = since ] && tree=$(worktree_tree)
-printf '@@REVIEW meta\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$top" "$gitdir" "$branch" "$head" "$origin" "$base" "$mergebase" "$snapshot" "$tree"
+printf '@@REVIEW meta\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$top" "$gitdir" "$branch" "$head" "$origin" "$base" "$mergebase" "$snapshot" "$tree" "$unresolved" "$base_commit_state"
 printf '@@REVIEW dirty\n'
 $G status --porcelain=v1 -z --no-renames --untracked-files=all | tr '\0' '\n' | cut -c4-
 printf '@@REVIEW untracked\n'
@@ -93,6 +118,9 @@ case "$scope" in
     done ;;
 esac | head -c @MAX_DIFF@
 ]])
+    :gsub("@LOCATE@", function()
+        return LOCATE
+    end)
     :gsub("@WORKTREE_TREE@", function()
         return WORKTREE_TREE
     end)
@@ -163,6 +191,8 @@ local function parse_sections(text)
         merge_base = value(7),
         snapshot = value(8),
         tree = value(9),
+        unresolved = value(10),
+        base_commit = value(11),
         dirty = set_of(sections.dirty),
         untracked = set_of(sections.untracked),
         commits = commits,
@@ -172,33 +202,69 @@ local function parse_sections(text)
     }
 end
 
---- Reads the repo at `cwd` for `scope` ("branch" | "work" | "since" |
---- "commit:<sha>") against `base` (nil: automatic). Calls `on_done(repo)` or
---- `on_done(nil, error)`.
-function M.read(cwd, scope, base, on_done)
-    local kind, commit = scope, ""
-    if scope:sub(1, 7) == "commit:" then
-        kind, commit = "commit", scope:sub(8)
-    end
+--- Where the checkout at `cwd` is: { top, gitdir, branch, head, origin }.
+--- Calls `on_done(checkout)` or `on_done(nil, error)`.
+function M.locate(cwd, on_done)
     util.run(
-        { "bash", "-c", READ_SCRIPT, "review", kind, base or "", commit },
-        { cwd = cwd, timeout = 120000 },
+        { "bash", "-c", LOCATE_SCRIPT },
+        { cwd = cwd, timeout = 10000 },
         function(result)
-            if
-                result.code ~= 0
-                and not result.stdout:find("@@REVIEW diff", 1, true)
-            then
+            if result.code ~= 0 then
                 on_done(nil, util.failure(result, "git failed"))
                 return
             end
             local repo = parse_sections(result.stdout)
             if repo.error then
                 on_done(nil, repo.error)
-            else
-                on_done(repo)
+                return
             end
+            on_done({
+                top = repo.top,
+                gitdir = repo.gitdir,
+                branch = repo.branch,
+                head = repo.head,
+                origin = repo.origin,
+            })
         end
     )
+end
+
+--- Reads the repo at `cwd` for `scope` ("branch" | "work" | "since" |
+--- "commit:<sha>") against `base` ({ ref, commit }): the fork point is
+--- `commit` when it is in HEAD's history, else the merge-base with `ref`
+--- (automatic when nil: origin/HEAD, develop, main or master).
+--- `repo.unresolved` names a `ref` that doesn't resolve, `repo.base_commit`
+--- says how `commit` fared ("used" | "missing" | "unrelated"). Calls
+--- `on_done(repo)` or `on_done(nil, error)`.
+function M.read(cwd, scope, base, on_done)
+    local kind, commit = scope, ""
+    if scope:sub(1, 7) == "commit:" then
+        kind, commit = "commit", scope:sub(8)
+    end
+    util.run({
+        "bash",
+        "-c",
+        READ_SCRIPT,
+        "review",
+        kind,
+        base.ref or "",
+        commit,
+        base.commit or "",
+    }, { cwd = cwd, timeout = 120000 }, function(result)
+        if
+            result.code ~= 0
+            and not result.stdout:find("@@REVIEW diff", 1, true)
+        then
+            on_done(nil, util.failure(result, "git failed"))
+            return
+        end
+        local repo = parse_sections(result.stdout)
+        if repo.error then
+            on_done(nil, repo.error)
+        else
+            on_done(repo)
+        end
+    end)
 end
 
 --- The revisions a scope compares: `from`, and `to` (nil: the working tree).

@@ -64,24 +64,87 @@ end
 local STATUS_GROUP =
     { A = "ReviewSignAdd", D = "ReviewSignDelete", M = "DiagnosticWarn" }
 
+-- The open file picker's prompt buffer, and what it lists, so a refresh can
+-- rebuild it when that changed.
+local files_prompt = nil
+local files_listed = nil
+
+local function files_title(current)
+    local add, del = 0, 0
+    for _, file in ipairs(current.files) do
+        add, del = add + file.add, del + file.del
+    end
+    return ("%s · %s · +%d −%d"):format(
+        current:scope_label(),
+        util.plural(#current.files, "file"),
+        add,
+        del
+    )
+end
+
+local function files_listing(current)
+    local lines = { files_title(current), M.mr_summary(current) or "" }
+    for _, file in ipairs(current.files) do
+        table.insert(
+            lines,
+            ("%s +%d −%d"):format(file.path, file.add, file.del)
+        )
+    end
+    return table.concat(lines, "\n")
+end
+
+local function files_finder(t, current)
+    local drafts = drafts_per_path(current)
+    local viewed = current.state.viewed
+    local displayer = t.display.create({
+        separator = " ",
+        items = {
+            { width = 1 },
+            { width = 6 },
+            { width = 6 },
+            { width = 3 },
+            { width = 1 },
+            { remaining = true },
+        },
+    })
+    return t.finders.new_table({
+        results = current.files,
+        entry_maker = function(file)
+            return {
+                value = file,
+                ordinal = file.path,
+                display = function()
+                    local count = drafts[file.path]
+                    return displayer({
+                        { file.status, STATUS_GROUP[file.status] },
+                        { "+" .. file.add, "ReviewSignAdd" },
+                        { "−" .. file.del, "ReviewSignDelete" },
+                        {
+                            count and ("✎" .. count) or "",
+                            "ReviewDraft",
+                        },
+                        {
+                            viewed[file.path] and "✓" or " ",
+                            "ReviewSent",
+                        },
+                        {
+                            file.path,
+                            viewed[file.path] and "ReviewSent" or nil,
+                        },
+                    })
+                end,
+            }
+        end,
+    })
+end
+
 function M.files(current, on_pick)
     local files = current.files
     if #files == 0 then
         util.notify("Nothing to review: " .. current:scope_words())
         return
     end
-    local drafts = drafts_per_path(current)
-    local viewed = current.state.viewed
-    local add, del = 0, 0
-    for _, file in ipairs(files) do
-        add, del = add + file.add, del + file.del
-    end
-    local title = ("%s · %s · +%d −%d"):format(
-        current:scope_label(),
-        util.plural(#files, "file"),
-        add,
-        del
-    )
+    local title = files_title(current)
     local selected = 1
     local here = require("review.actions").current_path()
     for index, file in ipairs(files) do
@@ -108,51 +171,12 @@ function M.files(current, on_pick)
         end)
         return
     end
-    local displayer = t.display.create({
-        separator = " ",
-        items = {
-            { width = 1 },
-            { width = 6 },
-            { width = 6 },
-            { width = 3 },
-            { width = 1 },
-            { remaining = true },
-        },
-    })
     t.pickers
         .new({}, {
             prompt_title = M.mr_summary(current) or "Changed files",
             results_title = title,
             default_selection_index = selected,
-            finder = t.finders.new_table({
-                results = files,
-                entry_maker = function(file)
-                    return {
-                        value = file,
-                        ordinal = file.path,
-                        display = function()
-                            local count = drafts[file.path]
-                            return displayer({
-                                { file.status, STATUS_GROUP[file.status] },
-                                { "+" .. file.add, "ReviewSignAdd" },
-                                { "−" .. file.del, "ReviewSignDelete" },
-                                {
-                                    count and ("✎" .. count) or "",
-                                    "ReviewDraft",
-                                },
-                                {
-                                    viewed[file.path] and "✓" or " ",
-                                    "ReviewSent",
-                                },
-                                {
-                                    file.path,
-                                    viewed[file.path] and "ReviewSent" or nil,
-                                },
-                            })
-                        end,
-                    }
-                end,
-            }),
+            finder = files_finder(t, current),
             sorter = t.config.generic_sorter({}),
             previewer = t.previewers.new_buffer_previewer({
                 title = "Diff",
@@ -169,6 +193,7 @@ function M.files(current, on_pick)
                 end,
             }),
             attach_mappings = function(prompt, _)
+                files_prompt, files_listed = prompt, files_listing(current)
                 t.actions.select_default:replace(function()
                     local entry = t.state.get_selected_entry()
                     t.actions.close(prompt)
@@ -180,6 +205,30 @@ function M.files(current, on_pick)
             end,
         })
         :find()
+end
+
+--- Rebuilds the open file picker, when there is one, on the session's files
+--- and titles as they are now.
+function M.refresh_files(current)
+    if not files_prompt or not vim.api.nvim_buf_is_valid(files_prompt) then
+        return
+    end
+    local listing = files_listing(current)
+    local t = telescope()
+    local picker = t and t.state.get_current_picker(files_prompt)
+    if not picker or listing == files_listed then
+        return
+    end
+    files_listed = listing
+    if picker.prompt_border then
+        picker.prompt_border:change_title(
+            M.mr_summary(current) or "Changed files"
+        )
+    end
+    if picker.results_border then
+        picker.results_border:change_title(files_title(current))
+    end
+    picker:refresh(files_finder(t, current), { reset_prompt = false })
 end
 
 local function note_entries(current)

@@ -818,7 +818,7 @@ function M.scope()
             {
                 key = "branch",
                 label = "Branch vs "
-                    .. (repo.base or "?")
+                    .. current:base_name()
                     .. " · everything the branch adds, committed or not",
             },
             {
@@ -862,8 +862,9 @@ end
 
 function M.base()
     with_session(function(current)
-        local automatic = current.mr
-                and ("MR target origin/" .. current.mr.target)
+        local mr = current.state.merge_request
+        local automatic = mr
+                and ("merge request !%d into %s"):format(mr.iid, mr.target)
             or "origin/HEAD, develop, main or master"
         local choices = { { key = nil, label = "Automatic · " .. automatic } }
         for _, branch in ipairs(current.repo.branches) do
@@ -1059,8 +1060,13 @@ vim.api.nvim_create_autocmd("User", {
     group = group,
     pattern = "ReviewRefreshed",
     callback = function()
+        view.leave_unchanged()
         view.refresh_all()
         notes.refresh()
+        require("review.gitsigns").refollow()
+        if session.current then
+            pickers.refresh_files(session.current)
+        end
         vim.cmd.redrawstatus({ bang = true })
     end,
 })
@@ -1069,6 +1075,9 @@ vim.api.nvim_create_autocmd("User", {
     pattern = "ReviewMergeRequest",
     callback = function()
         notes.refresh()
+        if session.current then
+            pickers.refresh_files(session.current)
+        end
         vim.cmd.redrawstatus({ bang = true })
     end,
 })

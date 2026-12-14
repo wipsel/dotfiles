@@ -3,7 +3,7 @@
 -- gitsigns' own base.
 local M = {}
 
--- buffer → true for buffers whose gitsigns base this module changed.
+-- buffer → the base this module gave it in gitsigns.
 local changed = {}
 
 local function gitsigns()
@@ -34,21 +34,46 @@ local function change_base(buf, base, tries)
     end)
 end
 
---- Shows the changes of the review's scope in `buf`, when the scope compares
---- against the working tree (a commit's changes aren't in the file as it is
---- now).
-function M.follow(buf)
+-- Where the review's scope starts, or nil when the scope doesn't compare
+-- against the working tree (a commit's changes aren't in the file as it is
+-- now).
+local function scope_base()
     local current = require("review.session").current
     if not current or not gitsigns() then
-        return
+        return nil
     end
     local from, to =
         require("review.git").endpoints(current.repo, current.scope)
     if to or from == require("review.git").EMPTY_TREE then
+        return nil
+    end
+    return from
+end
+
+--- Shows the changes of the review's scope in `buf`, when the scope compares
+--- against the working tree.
+function M.follow(buf)
+    local from = scope_base()
+    if not from then
         return
     end
-    changed[buf] = true
+    changed[buf] = from
     change_base(buf, from, 0)
+end
+
+--- Moves the buffers that follow the review onto its base again, after a
+--- refresh changed where the scope starts.
+function M.refollow()
+    local from = next(changed) and scope_base()
+    if not from then
+        return
+    end
+    for buf, base in pairs(changed) do
+        if base ~= from then
+            changed[buf] = from
+            change_base(buf, from, 0)
+        end
+    end
 end
 
 function M.restore()

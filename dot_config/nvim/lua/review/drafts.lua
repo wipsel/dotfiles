@@ -2,7 +2,9 @@
 -- per branch: it belongs to the worktree, goes when the worktree is removed,
 -- and an agent or script can read it there. Per branch: { comments, included
 -- (GitLab thread ids for the next agent review), viewed (paths), base (the
--- chosen base branch, or nil for automatic) }. A comment: { id, path, old_path,
+-- chosen base branch, or nil for automatic), merge_request (the open merge
+-- request as last looked up: { iid, target, base_sha, head_sha }, false when
+-- there was none, nil when never asked) }. A comment: { id, path, old_path,
 -- from, to, quote, text, created, state, at } where `from`/`to` are rows ({
 -- kind, number, old, text }), `quote` the rows as quoted when written, and
 -- `state` "draft" | "sent" | "posted" (`at`: when it last changed state).

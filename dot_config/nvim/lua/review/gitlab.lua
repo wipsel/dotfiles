@@ -123,9 +123,10 @@ local function all_discussions(mr)
     return all
 end
 
---- The open MR of `branch` with its details, approvals and threads; false when
---- there is none; nil and an error when GitLab can't be asked.
-function M.load_merge_request(project, branch)
+--- The open MR of `branch` with its details (target, diff refs), without
+--- approvals and threads (`load_details`); false when there is none; nil and an
+--- error when GitLab can't be asked.
+function M.find_merge_request(project, branch)
     local list, err = M.api(
         project.host,
         ("projects/%s/merge_requests?source_branch=%s&state=opened&per_page=1"):format(
@@ -134,6 +135,11 @@ function M.load_merge_request(project, branch)
         )
     )
     if not list then
+        -- GitLab answers 404 for a project it doesn't have, and so does a host
+        -- that isn't GitLab: neither has a merge request for the branch.
+        if err:find("HTTP 404", 1, true) then
+            return false
+        end
         return nil, err
     end
     if type(list) ~= "table" or not list[1] then
@@ -145,7 +151,6 @@ function M.load_merge_request(project, branch)
     if not detail then
         return nil, detail_err
     end
-    local approvals = M.api(mr.host, mr_path(mr) .. "/approvals")
     local pipeline = detail.head_pipeline or detail.pipeline
     mr.title = detail.title
     mr.url = detail.web_url
@@ -154,6 +159,13 @@ function M.load_merge_request(project, branch)
     mr.refs = detail.diff_refs
     mr.pipeline = type(pipeline) == "table" and pipeline.status or nil
     mr.draft = detail.draft == true
+    return mr
+end
+
+--- Adds approvals and threads to `mr` (from `find_merge_request`): returns it,
+--- or nil and an error.
+function M.load_details(mr)
+    local approvals = M.api(mr.host, mr_path(mr) .. "/approvals")
     mr.approved_by = {}
     if type(approvals) == "table" then
         for _, approval in ipairs(approvals.approved_by or {}) do

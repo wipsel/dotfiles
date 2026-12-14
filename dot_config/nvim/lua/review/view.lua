@@ -390,6 +390,23 @@ function M.refresh_all()
     end
 end
 
+--- Moves every window showing a file that's no longer changed in the scope to
+--- the first changed file.
+function M.leave_unchanged()
+    local current = session()
+    if not current or #current.files == 0 then
+        return
+    end
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+        local state = buffers[vim.api.nvim_win_get_buf(win)]
+        if state and not current.by_path[state.path] then
+            vim.api.nvim_win_call(win, function()
+                M.open(current.files[1].path)
+            end)
+        end
+    end
+end
+
 function M.jump_hunk(direction)
     local state = buffers[vim.api.nvim_get_current_buf()]
     local cursor = vim.api.nvim_win_get_cursor(0)[1]
