@@ -673,7 +673,7 @@ local function float(lines, title, options)
     vim.bo[buf].modifiable = false
     local width = math.min(vim.o.columns - 4, options.width or 100)
     local height = math.min(#lines, vim.o.lines - 6)
-    local win = vim.api.nvim_open_win(buf, true, {
+    local win = vim.api.nvim_open_win(buf, options.enter ~= false, {
         relative = "editor",
         row = math.floor((vim.o.lines - height) / 2) - 1,
         col = math.floor((vim.o.columns - width) / 2),
@@ -998,18 +998,54 @@ M.KEYS = {
     { "<leader>ro", "open the merge request in the browser" },
     { "<leader>rq", "close the review (wipes its buffers)" },
     { "<leader>r?", "these keys" },
+    { "<leader>r", "pause to see these keys, then press the rest of one" },
     { "]c  [c", "next / previous change (review buffers)" },
     { "]f  [f", "next / previous changed file (review buffers)" },
     { "<CR>", "open the file at this line (review buffers)" },
     { "zo zc zR zM", "open / close the folded unchanged lines" },
 }
 
-function M.help()
+local function key_lines()
     local lines = {}
     for _, key in ipairs(M.KEYS) do
         table.insert(lines, ("%-12s %s"):format(key[1], key[2]))
     end
-    float(lines, "Review keys", { width = 90, footer = "q close" })
+    return lines
+end
+
+function M.help()
+    float(key_lines(), "Review keys", { width = 90, footer = "q close" })
+end
+
+--- Shows the keys without entering their window, so a visual selection
+--- stays, and runs the `<leader>r` mapping of `mode` that the next key
+--- completes; any other key only closes them.
+function M.next_key(mode)
+    local _, win = float(key_lines(), "Review keys", {
+        width = 90,
+        footer = "press the key after <leader>r · <Esc> close",
+        enter = false,
+    })
+    -- With a key already typed ahead, as in a macro, drawing the list would
+    -- only make it flash.
+    if vim.fn.getchar(1) == 0 then
+        vim.cmd.redraw()
+    end
+    -- CTRL-C makes getcharstr() throw.
+    local typed, key = pcall(vim.fn.getcharstr, -1, { cursor = "keep" })
+    if vim.api.nvim_win_is_valid(win) then
+        vim.api.nvim_win_close(win, true)
+    end
+    if not typed then
+        return
+    end
+    local lhs = "<leader>r" .. vim.fn.keytrans(key)
+    if vim.fn.maparg(lhs, mode) == "" then
+        return
+    end
+    -- Inserted ahead of anything typed after the key, and not as typed, so a
+    -- recording keeps only the keys that were pressed.
+    vim.api.nvim_feedkeys(vim.keycode(lhs), "im", false)
 end
 
 function M.close()
