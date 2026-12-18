@@ -10,7 +10,7 @@ exec jq -n --arg home "$HOME" '([inputs][0] // {}) * {
     # Lets a session cd into any repository, not only the one it started in.
     "additionalDirectories": ["\($home)/programming"]
   },
-  "model": "opus",
+  "model": "fable",
   "env": {
     "CLAUDE_CODE_TMPDIR": "\($home)/.cache/claude-tmp"
   },
