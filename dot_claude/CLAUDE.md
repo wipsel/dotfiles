@@ -20,7 +20,7 @@ Auto-memory is per project, so preferences that must hold everywhere go here.
 - **Interview one question at a time.** When grilling or interviewing the user, ask one
   question per turn with a recommended answer, and keep running notes in the work's documents
   folder (see Documents below).
-- **At most 3 subagents.** Never have more than 3 subagents (Agent tool, workflow agents)
+- **At most 5 subagents.** Never have more than 5 subagents (Agent tool, workflow agents)
   in flight at once; prefer doing work inline over delegating.
 
 ## Writing
