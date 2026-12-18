@@ -15,6 +15,7 @@ exec jq -n --arg home "$HOME" '([inputs][0] // {}) * {
     "CLAUDE_CODE_TMPDIR": "\($home)/.cache/claude-tmp"
   },
   "idleCompaction": false,
+  "cleanupPeriodDays": 180,
   "skillOverrides": {
     "anthropic-skills:docs": "off",
     "anthropic-skills:google-workspace": "off",
