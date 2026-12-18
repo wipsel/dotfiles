@@ -6,7 +6,9 @@
 # `chezmoi re-add` skips modify scripts, so capture a settings change by editing here.
 exec jq -n --arg home "$HOME" '([inputs][0] // {}) * {
   "permissions": {
-    "defaultMode": "auto"
+    "defaultMode": "auto",
+    # Lets a session cd into any repository, not only the one it started in.
+    "additionalDirectories": ["\($home)/programming"]
   },
   "model": "opus",
   "env": {
