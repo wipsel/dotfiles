@@ -17,7 +17,7 @@ problem to discuss; without any, ask what is bothering them.
 
 ## Delegate
 - All work goes through subagents: investigation, edits, checks and deploys. This session only
-  talks, briefs and relays. This overrides the house preference for working inline.
+  talks, briefs and relays.
 - At most 5 in flight, and never two editing the same repository at once.
 - A brief stands on its own: the problem, what was agreed, the paths below, what to leave alone,
   how to verify, and what to report back.
