@@ -6,8 +6,8 @@ argument-hint: <repo or folder> <topic>
 
 # spin
 
-Opens a herdr space in another checkout: a "claude" tab that starts on a brief you write, and a
-"shell" tab. The space you are in stays selected, so the user carries on here.
+Opens a herdr space in another checkout with a "claude" tab that starts on a brief you write. The
+space you are in stays selected, so the user carries on here.
 
 1. **Target and topic.** The target is a repo name (`aule`, `services/aule`) or a folder
    (`~/x`). The topic is what to discuss there. Ask only if the request and the conversation
