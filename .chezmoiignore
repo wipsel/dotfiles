@@ -1,5 +1,6 @@
 README.md
 SETUP.md
+scripts
 
 # Claude Code — only a curated subset is tracked (CLAUDE.md, settings.json, statusline.sh,
 # themes/, and the domain-agnostic skills write-go-test, machine-setup, dotfiles-sync, spin).

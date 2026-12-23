@@ -17,6 +17,7 @@ packages:
       - git
       - jq       # merges managed keys into ~/.claude/settings.json
       - openssh
+      - syncthing   # shares ~/Documents/work between machines; see SETUP.md
       - go
       - nodejs
     # Wayland / Hyprland desktop — graphical workstations only.

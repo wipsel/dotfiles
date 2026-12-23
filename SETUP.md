@@ -28,6 +28,28 @@ Package install needs `sudo`; Claude can't type your password, so it will ask yo
 - **Per-machine data** — `.chezmoi.toml.tmpl` → generates local `~/.config/chezmoi/chezmoi.toml`
   on `chezmoi init`; never committed.
 
+## Syncthing — `~/Documents/work` between machines
+Set up by hand, over the tailnet only. `scripts/setup-syncthing.py` never runs on `chezmoi apply`,
+and handles one peer: add any further device in the GUI (http://127.0.0.1:8384).
+
+1. Install it: `sudo pacman -S syncthing` (part of the core packages).
+2. Back up `~/Documents/work` on both machines and compare them (`rsync --dry-run -rci --delete` over SSH):
+   the first sync merges both sides, and a file that differs ends up as the newest version plus a
+   `.sync-conflict` copy.
+3. `syncthing generate` creates the keys and config without starting it.
+4. From the chezmoi source folder, run
+   `scripts/setup-syncthing.py <own-tailnet-ip> <peer-name> <peer-device-id> <peer-tailnet-ip>`
+   (IPs from `tailscale status`, the peer's ID from `syncthing device-id` on the peer).
+5. Only now `systemctl --user enable --now syncthing`: a first start with the defaults turns on
+   public discovery and relays.
+6. `loginctl enable-linger`, so it also runs while you are logged out.
+7. On the existing peer, add this machine in the GUI: its device ID, address
+   `tcp://<own-tailnet-ip>:22000`, and share the `Documents/work` folder with it. When both machines
+   are new, run steps 3 to 6 on both instead, generating both IDs first.
+
+Deleted or overwritten files are kept for 30 days in `~/Documents/work/.stversions`, on the machine
+that receives the change. Device IDs, IPs and Syncthing's own config and keys stay out of this repo.
+
 ## Secrets
 Secret values live per-machine in `~/.config/chezmoi/chezmoi.toml` under `[data]` and are read by
 templates via their data key. The repo holds only the template. `.chezmoiignore` guards the
